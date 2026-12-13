@@ -3205,13 +3205,56 @@ function tackleStyle(a,d,hit){
  const power=(d.HIT*.46+d.STR*.25+d.TAK*.20+d.AWR*.09);
  return headOn&&speed(d)>2.2&&speedIn>1.05&&power>79?'hit':'wrap';
 }
+
 function finishTackle(a,contacts,type){
  const names=contacts.map(c=>c.d.pos+(c.t.style==='hit'?' HIT':'')).join(' + ');
  const impulse=Math.round(contacts.reduce((sum,c)=>sum+c.t.initialImpulse,0));
  const description=type+' · '+names+' · '+impulse+' N·s';
+
  a.stam=Math.max(.045,a.stam-.022);
- for(const c of contacts)c.d.stam=Math.max(.045,c.d.stam-.037);
- log(description);shake=.18;
+
+ for(const c of contacts){
+  const d=c.d;
+  d.stam=Math.max(.045,d.stam-.037);
+
+  const style=c.t.style;
+  if(style==='hit')continue;
+
+  const fall=.25;
+
+  d.ground={
+   stage:'fall',
+   time:fall,
+   fall:fall,
+   rest:.65,
+   rise:.30,
+   age:0,
+   force:impulse,
+   from:a.key,
+   kind:'tackle'
+  };
+
+  d.groundLock=0;
+  d.intent='fall';
+  d.intentTarget=a.key;
+  d.sprinting=false;
+ }
+
+ log(description);
+ shake=.18;
+
+ a.ground={
+  stage:'fall',
+  time:.25,
+  fall:.25,
+  rest:.65,
+  rise:.30,
+  age:0,
+  force:impulse,
+  from:contacts[0]?.d.key||null,
+  kind:'tackle'
+ };
+
  finish(a===P('QB')?'sack':'tackle',a.x,description);
 }
 // A hurdle can evade a well-timed low cut, but it exposes the carrier to

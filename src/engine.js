@@ -2129,7 +2129,16 @@ function tickGround(p,dt){
  if(!p.ground)return false;
  const g=p.ground;g.age+=dt;g.time-=dt;
  if(g.time<=0){
-  if(g.stage==='fall'){g.stage='winded';g.time+=g.rest;}
+  if(g.stage==='fall'){
+  g.stage='winded';
+  g.time=g.rest;
+
+  if(g.pendingFinish){
+    const result=g.pendingFinish;
+    g.pendingFinish=null;
+    finish(result.type,result.x,result.detail);
+  }
+}
   else if(g.stage==='winded'){g.stage='rise';g.time+=g.rise;}
   else {p.ground=null;p.groundLock=.65;p.balance=clamp(p.balance+.20,.5,1);standUps++;
    p.intent='rejoin';p.intentTarget=ballCarrier?.key||'assignment';
@@ -3224,11 +3233,40 @@ function finishTackle(a,contacts,type){
  const names=contacts.map(c=>c.d.pos+(c.t.style==='hit'?' HIT':'')).join(' + ');
  const impulse=Math.round(contacts.reduce((sum,c)=>sum+c.t.initialImpulse,0));
  const description=type+' · '+names+' · '+impulse+' N·s';
+
  a.stam=Math.max(.045,a.stam-.022);
- for(const c of contacts)c.d.stam=Math.max(.045,c.d.stam-.037);
- log(description);shake=.18;
- 
-a.ground={
+
+ for(const c of contacts){
+  const d=c.d;
+  d.stam=Math.max(.045,d.stam-.037);
+
+  const style=c.t.style;
+  if(style==='hit')continue;
+
+  const fall=.25;
+
+  d.ground={
+   stage:'fall',
+   time:fall,
+   fall:fall,
+   rest:.65,
+   rise:.30,
+   age:0,
+   force:impulse,
+   from:a.key,
+   kind:'tackle'
+  };
+
+  d.groundLock=0;
+  d.intent='fall';
+  d.intentTarget=a.key;
+  d.sprinting=false;
+ }
+
+ log(description);
+ shake=.18;
+
+ a.ground={
   stage:'fall',
   time:.25,
   fall:.25,
@@ -3238,7 +3276,7 @@ a.ground={
   force:impulse,
   from:contacts[0]?.d.key||null,
   kind:'tackle'
-};
+ };
 
  finish(a===P('QB')?'sack':'tackle',a.x,description);
 }
@@ -3881,6 +3919,7 @@ function update(dt){
  const claims=new Set();
  const grounded=new Set();
  for(const p of players)if(tickGround(p,dt))grounded.add(p.key);
+ if(phase!=='live')return;
  for(const o of off){
   if(grounded.has(o.key))continue;
   if(manualReceiver&&o===active&&ball?.flying){
